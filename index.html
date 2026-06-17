@@ -83,7 +83,7 @@
             <h2>Přihlášení do dílny</h2>
             <input type="email" id="login-email" placeholder="E-mail">
             <input type="password" id="login-pass" placeholder="Heslo">
-            <button onclick="testLogin()">Vstoupit</button>
+            <button onclick="login()">Vstoupit</button>
             <div id="login-error" class="login-error"></div>
         </div>
     </div>
@@ -135,22 +135,15 @@
             }
         });
 
-        // SPECIÁLNÍ TESTOVACÍ FUNKCE
-        window.testLogin = function() {
-            alert("KROK 1: Tlačítko Vstoupit úspěšně reaguje!");
-            
+        window.login = function() {
             var email = document.getElementById('login-email').value;
             var pass = document.getElementById('login-pass').value;
             var err = document.getElementById('login-error');
             
-            err.innerText = "Spojuji se se servery Googlu...";
+            err.innerText = "Ověřování...";
             
             firebase.auth().signInWithEmailAndPassword(email, pass)
-                .then(function() {
-                    alert("KROK 2: Google tě pustil dovnitř!");
-                })
                 .catch(function(error) {
-                    alert("CHYBA: " + error.message);
                     err.innerText = "Špatný e-mail nebo heslo!";
                 });
         };
