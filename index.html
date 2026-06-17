@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Plánovač Zakázek</title>
+    <title>Moje Dílna</title>
     
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -45,6 +45,7 @@
             display: flex; align-items: center; justify-content: space-between;
             padding: 0 15px; font-size: 1.4rem; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 1000;
         }
+        .header-left { display: flex; align-items: center; gap: 10px; }
         .btn-logout { background: transparent; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
 
         .container { max-width: 600px; margin: 0 auto; padding: 10px; display: none; }
@@ -65,7 +66,9 @@
         .form-group label { display: block; font-size: 0.8rem; color: var(--text-muted); font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
         .form-control { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.95rem; background-color: #fafafa; }
         .form-control:focus { background-color: #fff; border-color: var(--primary); outline: none; }
-        textarea.form-control { resize: vertical; min-height: 60px; }
+        
+        /* Zde je zvětšené okno pro popis prací (z 60px na 120px) */
+        textarea.form-control { resize: vertical; min-height: 120px; }
         
         .btn-danger { background: #dc3545; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 0.85rem; cursor: pointer; margin-top: 5px; }
         .no-jobs { font-size: 0.9rem; color: var(--text-muted); font-style: italic; margin-top: 5px; }
@@ -90,7 +93,11 @@
 
     <div id="app-content" style="display: none;">
         <div class="header">
-            <span id="month-header">Načítání...</span>
+            <div class="header-left">
+                <!-- Zde je přidaná ikonka auta vedle měsíce -->
+                <img src="https://img.icons8.com/plasticine/200/pickup-car.png" alt="Auto" style="height: 35px; filter: drop-shadow(0px 2px 2px rgba(0,0,0,0.2));">
+                <span id="month-header">Načítání...</span>
+            </div>
             <button onclick="logout()" class="btn-logout">Odhlásit</button>
         </div>
         <div class="container" id="main-container">
