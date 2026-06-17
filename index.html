@@ -46,10 +46,17 @@
             padding: 0 15px; font-size: 1.4rem; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 1000;
         }
         .header-left { display: flex; align-items: center; gap: 10px; }
-        .btn-logout { background: transparent; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+        .btn-header { background: transparent; border: 1px solid white; color: white; padding: 5px 8px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; margin-left: 5px; }
 
         .container { max-width: 600px; margin: 0 auto; padding: 10px; display: none; }
         
+        /* Banner pro připomenutí zálohy */
+        .backup-banner {
+            background-color: #ffc107; color: #856404; padding: 12px; text-align: center;
+            font-weight: bold; font-size: 0.85rem; border-radius: 6px; margin-bottom: 15px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: none;
+        }
+
         .day-bucket { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 15px; margin-bottom: 12px; }
         .day-bucket.has-jobs { background-color: var(--job-day-bg); border-color: #b3d7ff; }
         .day-bucket.is-today { border: 2px solid var(--today-border); box-shadow: 0 0 8px rgba(0, 123, 255, 0.2); }
@@ -66,8 +73,6 @@
         .form-group label { display: block; font-size: 0.8rem; color: var(--text-muted); font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
         .form-control { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.95rem; background-color: #fafafa; }
         .form-control:focus { background-color: #fff; border-color: var(--primary); outline: none; }
-        
-        /* Zde je zvětšené okno pro popis prací (z 60px na 120px) */
         textarea.form-control { resize: vertical; min-height: 120px; }
         
         .btn-danger { background: #dc3545; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 0.85rem; cursor: pointer; margin-top: 5px; }
@@ -94,13 +99,18 @@
     <div id="app-content" style="display: none;">
         <div class="header">
             <div class="header-left">
-                <!-- Zde je přidaná ikonka auta vedle měsíce -->
                 <img src="https://img.icons8.com/plasticine/200/pickup-car.png" alt="Auto" style="height: 35px; filter: drop-shadow(0px 2px 2px rgba(0,0,0,0.2));">
                 <span id="month-header">Načítání...</span>
             </div>
-            <button onclick="logout()" class="btn-logout">Odhlásit</button>
+            <div>
+                <button onclick="exportToExcel()" class="btn-header">💾 Zálohovat</button>
+                <button onclick="logout()" class="btn-header">Odhlásit</button>
+            </div>
         </div>
         <div class="container" id="main-container">
+            <div id="backup-reminder" class="backup-banner">
+                ⚠️ Blíží se konec měsíce! Nezapomeňte si nahoře stáhnout zálohu zakázek do PC.
+            </div>
             <div class="sync-status" id="sync-indicator">Připojování k databázi...</div>
             <div id="calendar-container"></div>
         </div>
@@ -133,6 +143,7 @@
                 if (!isSyncing) {
                     generateCalendarStructure();
                     startSync();
+                    checkBackupReminder();
                     isSyncing = true;
                 }
             } else {
@@ -157,6 +168,59 @@
 
         window.logout = function() {
             firebase.auth().signOut();
+        };
+
+        // Funkce pro připomenutí zálohy
+        function checkBackupReminder() {
+            var today = new Date();
+            var lastBackup = localStorage.getItem('lastBackupMonth');
+            // Zobrazí se od 25. dne v měsíci, pokud uživatel tento měsíc ještě nezálohoval
+            if (today.getDate() >= 25 && lastBackup != today.getMonth()) {
+                document.getElementById('backup-reminder').style.display = 'block';
+            } else {
+                document.getElementById('backup-reminder').style.display = 'none';
+            }
+        }
+
+        // Funkce pro export do Excelu
+        window.exportToExcel = function() {
+            var csvContent = "\uFEFF"; // Zajišťuje správnou diakritiku v Excelu
+            csvContent += "Datum;Čas příjezdu;Zákazník;Vozidlo;VIN Kód;Rok výroby;Motorizace;Popis prací\n";
+            
+            var sortedDates = Object.keys(jobsData).sort();
+            sortedDates.forEach(function(date) {
+                jobsData[date].forEach(function(job) {
+                    var cleanWork = (job.work || "").replace(/\n/g, " "); // odstraní Entery, aby se nerozhodila tabulka
+                    var row = [
+                        date,
+                        job.time || "",
+                        job.client || "",
+                        job.car || "",
+                        job.vin || "",
+                        job.year || "",
+                        job.motor || "",
+                        cleanWork
+                    ];
+                    csvContent += '"' + row.join('";"') + '"\n';
+                });
+            });
+
+            var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            var link = document.createElement("a");
+            var url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            
+            var today = new Date();
+            var monthName = months[today.getMonth()];
+            link.setAttribute("download", "Zaloha_Dilna_" + monthName + "_" + today.getFullYear() + ".csv");
+            
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            // Uloží do paměti, že v tomto měsíci proběhla záloha a skryje upozornění
+            localStorage.setItem('lastBackupMonth', today.getMonth());
+            document.getElementById('backup-reminder').style.display = 'none';
         };
 
         var months = ['Ledna', 'Února', 'Března', 'Dubna', 'Května', 'Června', 'Července', 'Srpna', 'Září', 'Října', 'Listopadu', 'Prosince'];
