@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Plánovač Zakázek</title>
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="https://img.icons8.com/plasticine/200/pickup-car.png">
+    <link rel="icon" type="image/png" href="https://img.icons8.com/plasticine/200/pickup-car.png">
+
+    <style>
+        :root {
+            --primary: #f26419; 
+            --job-day-bg: #e6f2ff; 
+            --bg: #f8f9fa;
+            --card-bg: #ffffff;
+            --text: #333333;
+            --text-muted: #6c757d;
+            --border: #dee2e6;
+            --today-border: #007bff;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding-top: 60px; padding-bottom: 20px; }
+        
+        #login-screen {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg); display: flex; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 2000;
+        }
+        .login-box {
+            background: white; padding: 30px; border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 90%; max-width: 350px; text-align: center;
+        }
+        .login-box h2 { margin-bottom: 20px; color: var(--primary); }
+        .login-box input { width: 100%; padding: 10px; margin-bottom: 15px; border: 1px solid var(--border); border-radius: 4px; }
+        .login-box button { width: 100%; background: var(--primary); color: white; border: none; padding: 10px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+        .login-error { color: red; font-size: 0.9rem; margin-top: 10px; font-weight: bold; }
+
+        .header {
+            position: fixed; top: 0; left: 0; right: 0; height: 60px;
+            background-color: var(--primary); color: white;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 15px; font-size: 1.4rem; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 1000;
+        }
+        .btn-logout { background: transparent; border: 1px solid white; color: white; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 0.8rem; }
+
+        .container { max-width: 600px; margin: 0 auto; padding: 10px; display: none; }
+        
+        .day-bucket { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 15px; margin-bottom: 12px; }
+        .day-bucket.has-jobs { background-color: var(--job-day-bg); border-color: #b3d7ff; }
+        .day-bucket.is-today { border: 2px solid var(--today-border); box-shadow: 0 0 8px rgba(0, 123, 255, 0.2); }
+        .day-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .day-title { font-size: 1.1rem; font-weight: bold; }
+        .day-title span { font-weight: normal; font-size: 0.9rem; color: var(--text-muted); margin-left: 5px; }
+        
+        .btn-add { background: var(--primary); color: white; border: none; border-radius: 20px; padding: 5px 15px; font-size: 0.9rem; cursor: pointer; font-weight: bold; }
+        .job-card { background: white; border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-top: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .job-summary { display: flex; justify-content: space-between; font-weight: bold; cursor: pointer; font-size: 1rem; }
+        .job-details { margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 10px; }
+        
+        .form-group { margin-bottom: 10px; }
+        .form-group label { display: block; font-size: 0.8rem; color: var(--text-muted); font-weight: bold; margin-bottom: 3px; text-transform: uppercase; }
+        .form-control { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 0.95rem; background-color: #fafafa; }
+        .form-control:focus { background-color: #fff; border-color: var(--primary); outline: none; }
+        textarea.form-control { resize: vertical; min-height: 60px; }
+        
+        .btn-danger { background: #dc3545; color: white; border: none; border-radius: 4px; padding: 6px 12px; font-size: 0.85rem; cursor: pointer; margin-top: 5px; }
+        .no-jobs { font-size: 0.9rem; color: var(--text-muted); font-style: italic; margin-top: 5px; }
+        .sync-status { text-align: center; font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px; }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <h2>Přihlášení do dílny</h2>
+            <input type="email" id="login-email" placeholder="E-mail">
+            <input type="password" id="login-pass" placeholder="Heslo">
+            <button onclick="testLogin()">Vstoupit</button>
+            <div id="login-error" class="login-error"></div>
+        </div>
+    </div>
+
+    <div id="app-content" style="display: none;">
+        <div class="header">
+            <span id="month-header">Načítání...</span>
+            <button onclick="logout()" class="btn-logout">Odhlásit</button>
+        </div>
+        <div class="container" id="main-container">
+            <div class="sync-status" id="sync-indicator">Připojování k databázi...</div>
+            <div id="calendar-container"></div>
+        </div>
+    </div>
+
+    <script>
+        var firebaseConfig = {
+            apiKey: "AIzaSyCIdG7ww9drlBZc6qOfWoDEgwh1NcUAAIY",
+            authDomain: "mojedilna.firebaseapp.com",
+            projectId: "mojedilna",
+            storageBucket: "mojedilna.firebasestorage.app",
+            messagingSenderId: "723342229940",
+            appId: "1:723342229940:web:2afad2461de3e4087772e1"
+        };
+
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        var db = firebase.firestore();
+        db.settings({ experimentalForceLongPolling: true });
+
+        var jobsData = {};
+        var isSyncing = false;
+
+        firebase.auth().onAuthStateChanged(function(user) {
+            if (user) {
+                document.getElementById('login-screen').style.display = 'none';
+                document.getElementById('app-content').style.display = 'block';
+                document.getElementById('main-container').style.display = 'block';
+                if (!isSyncing) {
+                    generateCalendarStructure();
+                    startSync();
+                    isSyncing = true;
+                }
+            } else {
+                document.getElementById('login-screen').style.display = 'flex';
+                document.getElementById('app-content').style.display = 'none';
+                isSyncing = false;
+            }
+        });
+
+        // SPECIÁLNÍ TESTOVACÍ FUNKCE
+        window.testLogin = function() {
+            alert("KROK 1: Tlačítko Vstoupit úspěšně reaguje!");
+            
+            var email = document.getElementById('login-email').value;
+            var pass = document.getElementById('login-pass').value;
+            var err = document.getElementById('login-error');
+            
+            err.innerText = "Spojuji se se servery Googlu...";
+            
+            firebase.auth().signInWithEmailAndPassword(email, pass)
+                .then(function() {
+                    alert("KROK 2: Google tě pustil dovnitř!");
+                })
+                .catch(function(error) {
+                    alert("CHYBA: " + error.message);
+                    err.innerText = "Špatný e-mail nebo heslo!";
+                });
+        };
+
+        window.logout = function() {
+            firebase.auth().signOut();
+        };
+
+        var months = ['Ledna', 'Února', 'Března', 'Dubna', 'Května', 'Června', 'Července', 'Srpna', 'Září', 'Října', 'Listopadu', 'Prosince'];
+        var daysOfWeek = ['Neděle', 'Pondělí', 'Úterý', 'Středa', 'Čtvrtek', 'Pátek', 'Sobota'];
+        var container = document.getElementById('calendar-container');
+        var monthHeader = document.getElementById('month-header');
+        var syncIndicator = document.getElementById('sync-indicator');
+
+        function startSync() {
+            db.collection("planovac").doc("vsechny_zakazky").onSnapshot(function(docSnap) {
+                if (docSnap.exists) { jobsData = docSnap.data(); } else { jobsData = {}; }
+                syncIndicator.innerText = "✓ Data jsou zabezpečená a synchronizovaná";
+                updateCalendarDisplay();
+            }, function(error) {
+                syncIndicator.innerText = "⚠ Přístup odepřen.";
+            });
+        }
+
+        function saveToCloud() {
+            syncIndicator.innerText = "Ukládání do cloudu...";
+            db.collection("planovac").doc("vsechny_zakazky").set(jobsData).then(function() {
+                syncIndicator.innerText = "✓ Uloženo";
+            }).catch(function(e) {
+                syncIndicator.innerText = "⚠ Nepodařilo se uložit data!";
+            });
+        }
+
+        function updateCalendarDisplay() {
+            var buckets = document.querySelectorAll('.day-bucket');
+            buckets.forEach(function(bucket) {
+                var dateKey = bucket.getAttribute('data-date');
+                renderJobsForDay(dateKey);
+                if ((jobsData[dateKey] || []).length > 0) { bucket.classList.add('has-jobs'); } 
+                else { bucket.classList.remove('has-jobs'); }
+            });
+        }
+
+        function generateCalendarStructure() {
+            var today = new Date();
+            container.innerHTML = '';
+            for (var i = 0; i < 60; i++) {
+                var currentDate = new Date();
+                currentDate.setDate(today.getDate() + i);
+                var year = currentDate.getFullYear();
+                var month = String(currentDate.getMonth() + 1).padStart(2, '0');
+                var day = String(currentDate.getDate()).padStart(2, '0');
+                var dateKey = year + '-' + month + '-' + day;
+                var dayName = daysOfWeek[currentDate.getDay()];
+                var isToday = (i === 0);
+
+                var dayBucket = document.createElement('div');
+                dayBucket.className = 'day-bucket ' + (isToday ? 'is-today' : '');
+                dayBucket.setAttribute('data-date', dateKey);
+                dayBucket.setAttribute('data-month-year', months[currentDate.getMonth()] + ' ' + year);
+
+                dayBucket.innerHTML = '<div class="day-header"><div class="day-title">' + dayName + ' <span>' + currentDate.getDate() + '. ' + (currentDate.getMonth() + 1) + '.</span></div><button class="btn-add" data-date="' + dateKey + '">+ Nová</button></div><div class="jobs-list" id="list-' + dateKey + '"></div>';
+                container.appendChild(dayBucket);
+            }
+            renderVisibleMonth();
+        }
+
+        function renderJobsForDay(dateKey) {
+            var listContainer = document.getElementById('list-' + dateKey);
+            if(!listContainer) return;
+            listContainer.innerHTML = '';
+            var dayJobs = jobsData[dateKey] || [];
+            if (dayJobs.length === 0) { listContainer.innerHTML = '<div class="no-jobs">Žádné zakázky</div>'; return; }
+
+            dayJobs.forEach(function(job, index) {
+                var card = document.createElement('div');
+                card.className = 'job-card';
+                card.innerHTML = '<div class="job-summary" id="summary-' + dateKey + '-' + index + '"><span>' + (job.time ? '<b>[' + job.time + ']</b> ' : '') + (job.car || 'Nespecifikované auto') + (job.client ? ' - ' + job.client : '') + '</span><span>▼</span></div><div class="job-details" id="details-' + dateKey + '-' + index + '" style="display: none;"><div class="form-group"><label>Čas příjezdu</label><input type="text" class="form-control field-trigger" data-date="' + dateKey + '" data-index="' + index + '" data-field="time" value="' + (job.time || '') + '"></div><div class="form-group"><label>Zákazník</label><input type="text" class="form-control field-trigger" data-date="' + dateKey + '" data-index="' + index + '" data-field="client" value="' + (job.client || '') + '"></div><div class="form-group"><label>Vozidlo</label><input type="text" class="form-control field-trigger" data-date="' + dateKey + '" data-index="' + index + '" data-field="car" value="' + (job.car || '') + '"></div><div class="form-group"><label>VIN Kód</label><input type="text" class="form-control field-trigger" data-date="' + dateKey + '" data-index="' + index + '" data-field="vin" value="' + (job.vin || '') + '"></div><div class="form-group" style="display:flex;gap:10px;"><div style="flex:1;"><label>Rok výroby</label><input type="text" class="form-control field-trigger" data-date="' + dateKey + '" data-index="' + index + '" data-field="year" value="' + (job.year || '') + '"></div><div style="flex:1;"><label>Motorizace</label><input type="text" class="form-control field-trigger" data-date="' + dateKey + '" data-index="' + index + '" data-field="motor" value="' + (job.motor || '') + '"></div></div><div class="form-group"><label>Popis prací</label><textarea class="form-control field-trigger" data-date="' + dateKey + '" data-index="' + index + '" data-field="work">' + (job.work || '') + '</textarea></div><button class="btn-danger btn-delete" data-date="' + dateKey + '" data-index="' + index + '">Smazat zakázku</button></div>';
+                listContainer.appendChild(card);
+            });
+        }
+
+        document.body.addEventListener('click', function(e) {
+            if(e.target.classList.contains('btn-add')) {
+                var dateKey = e.target.getAttribute('data-date');
+                if (!jobsData[dateKey]) jobsData[dateKey] = [];
+                jobsData[dateKey].push({ time: '', client: '', car: '', vin: '', year: '', motor: '', work: '' });
+                saveToCloud();
+            }
+            if(e.target.closest('.job-summary')) {
+                var summary = e.target.closest('.job-summary');
+                var idSuffix = summary.id.replace('summary-', '');
+                var detailsDiv = document.getElementById('details-' + idSuffix);
+                detailsDiv.style.display = detailsDiv.style.display === 'none' ? 'block' : 'none';
+            }
+            if(e.target.classList.contains('btn-delete')) {
+                if(confirm('Opravdu chcete tuto zakázku smazat?')) {
+                    jobsData[e.target.getAttribute('data-date')].splice(e.target.getAttribute('data-index'), 1);
+                    if(jobsData[e.target.getAttribute('data-date')].length === 0) delete jobsData[e.target.getAttribute('data-date')];
+                    saveToCloud();
+                }
+            }
+        });
+
+        document.body.addEventListener('change', function(e) {
+            if(e.target.classList.contains('field-trigger')) {
+                jobsData[e.target.getAttribute('data-date')][e.target.getAttribute('data-index')][e.target.getAttribute('data-field')] = e.target.value;
+                saveToCloud();
+            }
+        });
+
+        function renderVisibleMonth() {
+            var buckets = document.querySelectorAll('.day-bucket');
+            var currentMonth = "";
+            buckets.forEach(function(bucket) {
+                var rect = bucket.getBoundingClientRect();
+                if (rect.top >= 0 && rect.top <= window.innerHeight / 2 && !currentMonth) { currentMonth = bucket.getAttribute('data-month-year'); }
+            });
+            if(currentMonth) monthHeader.innerText = currentMonth;
+        }
+
+        window.addEventListener('scroll', renderVisibleMonth);
+    </script>
+</body>
+</html>
